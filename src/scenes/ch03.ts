@@ -47,9 +47,11 @@ const latency = scene(
           ["jp>dns どこ？", "us>dns どこ？", "eu>dns どこ？"],
           ["dns>jp 日本", "dns>us 米国", "dns>eu 欧州"],
         ]),
-        step("それぞれ近くへつなぐ", "判断に使うのは、利用者ではなくDNSリゾルバの位置", [
-          ["jp>rjp 近い", "us>rus 近い", "eu>reu 近い"],
-        ]),
+        step(
+          "それぞれ近くへつなぐ",
+          "判断に使うのは、多くの場合、利用者ではなくDNSリゾルバの位置",
+          [["jp>rjp 近い", "us>rus 近い", "eu>reu 近い"]],
+        ),
         step("リージョンの中で終える", "読み取りは、海を越えずに自分の地域のDBで済む", [
           ["rjp>dbjp クエリ", "rus>dbus クエリ", "reu>dbeu クエリ"],
           ["dbjp>rjp 行", "dbus>rus 行", "dbeu>reu 行"],
