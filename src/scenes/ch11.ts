@@ -180,7 +180,7 @@ const jobAlert = scene(
         step(
           "少しずつ送る",
           "毎秒100通が上限なら、200万通に約6時間かかる。届いてほしい時刻から逆算する",
-          ["q>mail 1人分", "mail>seeker 新しい求人", "mail>alertdb 送信の記録"],
+          ["q>mail 1人分", "mail>seeker 新しい求人", "mail>alertdb 求人ごとの送信記録"],
           { seeker: "メール 1通", q: count(0, "空"), alertdb: count(2, "送信済みも記録") },
         ),
       ],

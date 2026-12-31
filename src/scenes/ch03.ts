@@ -346,7 +346,7 @@ const cdnDynamic = scene(
       [
         step(
           "エッジで本人か確かめる",
-          "トークンを検証し、利用者のIDからキャッシュキーを作る",
+          "トークンを検証し、その中の利用者IDからキャッシュキーを作る。URLで渡されたIDは使わない",
           ["u1>fn GET /api/feed"],
           { fn: "キー user_id:123", cache: "空" },
         ),

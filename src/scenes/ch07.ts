@@ -122,7 +122,7 @@ const delayQueue = scene(
         ),
         step(
           "実行する",
-          "手軽だが、遅らせられるのは多くのサービスで15分前後まで",
+          "手軽だが、遅らせられる長さに上限がある。Amazon SQSは15分まで",
           ["worker>notify 会議開始"],
           { notify: "送信済み", worker: "待機中" },
         ),
@@ -538,7 +538,7 @@ const security = scene(
         step(
           "鍵の材料を交換する",
           "TLS 1.3では、最初の1往復で済む",
-          ["client>lb Client Hello", "lb>client 証明書と材料"],
+          ["client>lb Client Hello", "lb>client 材料と、暗号化した証明書"],
           { client: "鍵を計算", lb: "鍵を計算" },
         ),
         step("相手が本物かを確かめる", "証明書の署名を確かめてから使う", ["client>lb Finished"], {

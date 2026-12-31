@@ -651,7 +651,7 @@ const stateful = scene(
       [
         step(
           "同じサーバーにつなぎ続ける",
-          "Sticky Cookieで、利用者1は毎回サーバー1に届く",
+          "WebSocketは、一度つながると切れるまで同じサーバーとつながり続ける",
           ["c1>lb 接続", "lb>ws1 転送"],
           { ws1: count(1, "接続 1本"), ws2: count(1, "接続 1本") },
         ),
@@ -663,9 +663,9 @@ const stateful = scene(
         ),
         step(
           "メッセージを全サーバーへ流す",
-          "相手がどのサーバーにいても届くように、Pub/Subを通す",
-          ["c1>ws1 こんにちは", "ws1>pubsub Publish"],
-          { pubsub: count(1, "room_id") },
+          "先にRedisへ保存し、あとで送り直せるようにする。それからPub/Subで全サーバーに知らせる",
+          ["c1>ws1 こんにちは", "ws1>session 保存", "ws1>pubsub Publish"],
+          { session: count(2, "利用者1 → サーバー1\nメッセージ 1件"), pubsub: count(1, "room_id") },
         ),
         step(
           "相手のサーバーが渡す",
@@ -680,12 +680,12 @@ const stateful = scene(
       [
         step(
           "サーバー1が落ちる",
-          "つながっていた利用者の接続が全部切れる。セッションはRedisに残る",
+          "つながっていた利用者の接続が全部切れる。セッションと、保存したメッセージはRedisに残る",
           ["c1!>ws1 送信"],
           {
             ws1: down("停止"),
             ws2: count(1, "接続 1本"),
-            session: count(1, "利用者1の状態"),
+            session: count(2, "利用者1の状態\n保存したメッセージ"),
             c1: "切断",
           },
         ),
@@ -697,9 +697,9 @@ const stateful = scene(
         ),
         step(
           "Redisから状態を戻す",
-          "別のサーバーでも、同じセッションを読める",
-          ["ws2>session 復元", "session>ws2 利用者1の状態"],
-          { session: count(1, "利用者1 → サーバー2") },
+          "別のサーバーでも、同じセッションと、まだ届いていないメッセージを読める",
+          ["ws2>session 復元", "session>ws2 状態と未配信の分"],
+          { session: count(2, "利用者1 → サーバー2\n保存したメッセージ") },
         ),
         step(
           "続きから再開する",

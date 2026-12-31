@@ -31,7 +31,7 @@ const sns = scene(
         ),
         step(
           "投稿の発生を伝える",
-          "本文の保存が済んでからKafkaへ発行する。タイムラインに載るIDには必ず本文の行がある",
+          "本文の保存が済んでからKafkaへ発行する。タイムラインに載るIDには必ず本文の行がある。投稿した本人のタイムラインには、配信を待たずにAPIが直接入れる（図では省略）",
           ["api>kafka tweet_id"],
           { kafka: count(1, "new_tweets 1件") },
         ),
@@ -262,7 +262,7 @@ const sync = scene(
         step(
           "バージョンを確定する",
           "チャンクがそろってから確定する。先に確定すると、別の端末がまだないチャンクを取りに行ってしまう",
-          ["desktop>api commit", "api>meta version 2"],
+          ["desktop>api commit（元は1）", "api>meta version 2"],
           { meta: count(2, "current_version = 2") },
         ),
         step(

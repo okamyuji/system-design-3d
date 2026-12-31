@@ -660,17 +660,18 @@ const rateLimit = scene(
       "制限内",
       [
         step(
-          "残りを確かめる",
-          "トークンは最大10個。1秒に1個ずつ戻る",
-          ["client>gw リクエスト1", "gw>redis 残りは？", "redis>gw 10"],
-          { redis: tokens(10) },
-        ),
-        step(
-          "1つ減らしてから通す",
-          "減らす前に転送すると、制限を超えて通ることがある",
-          ["gw>redis 1つ使う", "gw>api 転送"],
+          "確かめると同時に1つ使う",
+          "補充、判定、消費をRedisの中で1回で済ませる。分けると、同時に来た2件が両方通ることがある",
+          [
+            "client>gw リクエスト1",
+            "gw>redis 1つ使えるか",
+            `redis>gw 許可 残り${first.bucket.tokens}`,
+          ],
           { redis: tokens(first.bucket.tokens) },
         ),
+        step("許可が出てから通す", "トークンは最大10個で、1秒に1個ずつ戻る", ["gw>api 転送"], {
+          api: count(1, "1件を処理"),
+        }),
         step(
           "残りの数も伝える",
           "ヘッダーで残りを返すと、クライアントが自分で速さを調整できる",
@@ -685,13 +686,18 @@ const rateLimit = scene(
         step(
           "続けて9件送る",
           "たまっていた分までは、まとめて送っても通る",
-          ["client>gw リクエスト2〜10", "gw>redis 9つ使う", "gw>api 転送 ×9"],
+          [
+            "client>gw リクエスト2〜10",
+            "gw>redis 1つ使えるか ×9",
+            "redis>gw 許可 ×9",
+            "gw>api 転送 ×9",
+          ],
           { redis: tokens(drained.tokens), api: count(9, "9件を処理") },
         ),
         step(
           "11件目で足りない",
           "トークンが1つも残っていない",
-          ["client>gw リクエスト11", "gw>redis 残りは？", "redis>gw 0"],
+          ["client>gw リクエスト11", "gw>redis 1つ使えるか", "redis>gw 拒否 残り0"],
           { redis: tokens(refused.bucket.tokens) },
         ),
         step(
@@ -710,15 +716,24 @@ const rateLimit = scene(
           client: "1秒待つ",
         }),
         step(
-          "1秒で1つ戻る",
-          "次のリクエストが来たときに、経過した秒数から計算する",
-          ["client>gw リクエスト12", "gw>redis 残りは？", "redis>gw 1"],
-          { redis: tokens(1) },
+          "戻った1つをその場で使う",
+          "リクエストが来たときに、経過した秒数から1つ補充し、同じ処理の中で消費する",
+          [
+            "client>gw リクエスト12",
+            "gw>redis 1つ使えるか",
+            `redis>gw 許可 残り${refilled.bucket.tokens}`,
+          ],
+          {
+            redis: count(
+              refilled.bucket.tokens,
+              `1つ補充して使用\nトークン ${refilled.bucket.tokens}`,
+            ),
+          },
         ),
         step(
           "1件だけ通る",
-          "使うと、また空になる",
-          ["gw>redis 1つ使う", "gw>api 転送", "api>gw 200", "gw>client 200"],
+          "戻った分を使ったので、また空になっている",
+          ["gw>api 転送", "api>gw 200", "gw>client 200"],
           {
             redis: tokens(refilled.bucket.tokens),
             client: "受信",
@@ -738,7 +753,7 @@ const observability = scene(
     prom: ["control", "Prometheus\nメトリクス", 2, -1.6],
     es: ["storage", "Elasticsearch\nログ", 2, 0],
     jaeger: ["control", "Jaeger\nトレース", 2, 1.6],
-    alert: ["gateway", "AlertManager", 3.8, -1.6],
+    alert: ["gateway", "Alertmanager", 3.8, -1.6],
     grafana: ["control", "Grafana", 3.8, 0.4],
     oncall: ["client", "オンコール担当者", 5.6, -0.6],
   },
