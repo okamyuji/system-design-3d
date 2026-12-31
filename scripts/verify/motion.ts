@@ -54,19 +54,21 @@ export async function motion(page: Page, scene: Scene): Promise<void> {
   const samples = await page.evaluate(record);
   const sizes = step.phases.map((p) => p.filter((m) => m.label).length);
   const where = `動き ${scene.id}/${sc.id}#${i + 1}`;
-  for (const s of samples) {
+  for (const [k, s] of samples.entries()) {
     const reached = phaseAt(step, s.ms + SLACK).index;
     const allowed = sizes.slice(0, reached + 1).reduce((a, b) => a + b, 0);
     check(s.labels <= allowed, where, `${s.ms}ms: まだ出発しないはずの動きが出ている`);
     check(s.moving <= Math.max(...sizes), where, `${s.ms}ms: 別の順番の動きが同時に進んでいる`);
+    // 画面に残るのは直前のコマの内容なので、遅い環境でも直前の記録より古くはならない
+    const drawnFrom = (samples[k - 1]?.ms ?? 0) - SLACK;
     const states = [
-      stateDuring(sc.steps, i + 1, s.ms - SLACK),
+      stateDuring(sc.steps, i + 1, drawnFrom),
       stateDuring(sc.steps, i + 1, s.ms + SLACK),
     ];
-    const early = Object.entries(s.states).filter(
+    const wrong = Object.entries(s.states).filter(
       ([id, text]) => !states.some((x) => (x[id]?.text ?? "") === text),
     );
-    check(early.length === 0, where, { 時刻: s.ms, 届く前に変わった状態: early });
+    check(wrong.length === 0, where, { 時刻: s.ms, その時刻に合わない状態: wrong });
   }
   const last = samples.at(-1)!;
   check(last.ms >= totalMs(step) - SLACK, where, `${last.ms}ms で終わった`);
