@@ -1,6 +1,7 @@
 // 全図、全部の流れ、全手順を実ブラウザで開き、表示の食い違いと崩れを探す。
 // 使い方: node scripts/verify.ts [--shots] [--dist] [図のIDの先頭...]
 import { mkdir } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { type Browser, chromium } from "playwright";
 import { createServer, preview } from "vite";
 import { chapters } from "../src/scenes/index.ts";
@@ -12,8 +13,11 @@ import { walk } from "./verify/walk.ts";
 const args = process.argv.slice(2);
 const shots = args.includes("--shots");
 const only = args.filter((a) => !a.startsWith("--"));
-const BROWSERS = 4;
+// 描画もCPUで行うので、CPUの数より多く動かすとコマが飛び、時刻の検証が誤って失敗する
+const CPUS = availableParallelism();
+const BROWSERS = Math.min(4, Math.ceil(CPUS / 2));
 const PAGES = 2;
+const PLAYERS = Math.min(BROWSERS, Math.ceil(CPUS / 4));
 
 const scenes = chapters
   .flatMap((c) => c.scenes)
@@ -54,9 +58,10 @@ const browsers = await Promise.all(
 );
 if (shots) await mkdir("shots", { recursive: true });
 const walks = browsers.flatMap((b) => Array.from({ length: PAGES }, () => work(b)));
-const [seen] = await Promise.all([Promise.all(walks), operations(browsers[0]!)]);
-// 時刻を測るので、ほかの検証で混み合わない状態にしてから動かす
-await Promise.all([...browsers, ...browsers].map(play));
+const seen = await Promise.all(walks);
+// 動きの途中を見る検証は、ほかの検証で混み合わない状態にしてから動かす
+await operations(browsers[0]!);
+await Promise.all(browsers.slice(0, PLAYERS).map(play));
 await Promise.all(browsers.map((b) => b.close()));
 await site.close();
 
